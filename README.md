@@ -1,232 +1,126 @@
 <div align="center">
 
-# Poker Planning
+<img src="apps/frontend/public/favicon.svg" width="64" height="64" alt="Логотип Poker Planning">
 
-**Инструмент для проведения планирования покером в реальном времени**
+<h1>Poker Planning</h1>
 
-[![React](https://img.shields.io/badge/React-19-61DAFB?logo=react)](https://react.dev/)
-[![Vite](https://img.shields.io/badge/Vite-6-646CFF?logo=vite)](https://vite.dev/)
-[![Tailwind CSS](https://img.shields.io/badge/Tailwind-4-06B6D4?logo=tailwindcss) ](https://tailwindcss.com/)
-[![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688?logo=fastapi)](https://fastapi.tiangolo.com/)
-[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16+-336791?logo=postgresql)](https://www.postgresql.org/)
+<p><b>Оценка задач покером планирования в реальном времени для команды</b></p>
+
+<p>
+  <img src="https://img.shields.io/badge/React-20232A?style=for-the-badge&logo=react&logoColor=61DAFB" alt="React">
+  <img src="https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript">
+  <img src="https://img.shields.io/badge/Tailwind_CSS-0E7490?style=for-the-badge&logo=tailwindcss&logoColor=white" alt="Tailwind CSS">
+  <img src="https://img.shields.io/badge/Vite-646CFF?style=for-the-badge&logo=vite&logoColor=white" alt="Vite">
+  <img src="https://img.shields.io/badge/Python-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python">
+  <img src="https://img.shields.io/badge/FastAPI-009688?style=for-the-badge&logo=fastapi&logoColor=white" alt="FastAPI">
+  <img src="https://img.shields.io/badge/PostgreSQL-4169E1?style=for-the-badge&logo=postgresql&logoColor=white" alt="PostgreSQL">
+  <img src="https://img.shields.io/badge/Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white" alt="Docker">
+</p>
 
 </div>
-
----
-
-## Содержание
-
-- [О проекте](#о-проекте)
-- [Архитектура](#архитектура)
-- [Быстрый старт](#быстрый-старт)
-- [Команды](#команды)
-- [Docker](#docker)
 
 ---
 
 ## О проекте
 
-### Проблема
+Poker Planning помогает распределённой команде оценивать задачи вместе: участники выбирают карты каждый со своего экрана, а значения открываются всем одновременно, поэтому чужой голос не влияет на оценку.
 
-Проведение планирования покером в распределённых командах требует синхронизации участников, ручного подсчёта карт и часто приводит к рассинхрону при голосовании.
+Что умеет приложение:
 
-### Решение
-
-**Poker Planning** — веб-приложение для оценки задач методом Planning Poker. Команда создаёт комнату, участники голосуют картами в реальном времени через WebSocket, результаты синхронизируются мгновенно для всех участников.
-
-### Аудитория
-
-- Разработчики
-- Scrum-команды
-- Тимлиды
-
----
+- Создавать комнату без регистрации и приглашать в неё по коду из четырёх букв или по ссылке
+- Оценивать по колоде Фибоначчи или по чётной колоде
+- Вести список задач комнаты: добавлять, редактировать, удалять и выбирать текущую
+- Скрывать значения карт, пока владелец комнаты не раскроет их, и сохранять итоговую оценку задачи
+- Обновлять участников, голоса и задачи у всех без перезагрузки страницы
+- Регистрировать аккаунт и показывать список своих комнат
+- Переключать светлую и тёмную тему
 
 ## Архитектура
 
 ```mermaid
 flowchart LR
-    subgraph Client["Клиент"]
-        User["Пользователь /\n(Модератор / Участник)"]
+    subgraph Client["Браузер"]
+        UI["Страницы и виджеты<br/>(React)"]
+        Query["TanStack Query и Axios"]
+        Socket["WebSocket-клиент"]
     end
-
-    subgraph FE["Frontend (React + Vite)"]
-        Router["React Router /\n(Framework Mode)"]
-        Pages["Pages /\n(Home, Room, Results)"]
-        Components["UI Components /\n(Custom + Tailwind)"]
+    subgraph Web["Веб-слой"]
+        Proxy["nginx или прокси Vite"]
     end
-
-    subgraph State["Состояние"]
-        Query["TanStack Query /\n(серверный кэш)"]
-        WS["WebSocket /\n(реальное время)"]
+    subgraph Api["Backend (FastAPI)"]
+        Rest["REST API<br/>(/api/v1)"]
+        Hub["WebSocket комнаты"]
+        Services["Сервисы и репозитории<br/>(SQLAlchemy)"]
     end
-
-    subgraph BE["Backend (Python + FastAPI)"]
-        REST["REST API /\n(FastAPI)"]
-        WSEndpoint["WebSocket Server"]
-        Services["Business Logic"]
-    end
-
-    subgraph Storage["Хранилище"]
-        DB[("PostgreSQL")]
-        Cache[("Redis")]
-    end
-
-    User --> Router
-    Router --> Pages
-    Pages --> Components
-    Pages --> Query
-    Pages --> WS
-    Query --> REST
-    WS <--> WSEndpoint
-    REST --> Services
-    WSEndpoint --> Services
-    Services --> DB
-    Services --> Cache
+    DB[("PostgreSQL")]
+    UI --> Query --> Proxy --> Rest --> Services --> DB
+    Rest -->|"изменения"| Hub
+    Hub -->|"события комнаты"| Socket
+    Socket -->|"обновить данные"| Query
 ```
 
----
+Действия идут через REST, а WebSocket сообщает участникам об изменениях; разбор слоёв лежит в `docs/ARCHITECTURE.md`.
 
-## Быстрый старт
+## Запуск
 
-### Требования
-
-<div align="center">
-
-| Компонент | Минимум | Рекомендуется |
-| :-------: | :-----: | :-----------: |
-|  Python   |  3.13+  |     3.13+     |
-|  Node.js  | 18.18+  |      20+      |
-|   pnpm    |   8+    |      9+       |
-
-</div>
-
-### Клонирование репозитория
+Нужен Docker и свободные порты 80, 8000 и 5432. Команда выполняется в корне проекта.
 
 ```bash
-git clone https://github.com/your-org/poker-planning.git
-
-cd poker-planning
+# собрать и поднять фронтенд, бэкенд и PostgreSQL
+docker compose up --build
 ```
 
-### Установка зависимостей
+Этот Compose рассчитан на локальный запуск: в нём включены демо-данные и задан ключ по умолчанию, поэтому на сервере нужно указать свой `JWT_SECRET_KEY` и отключить `SEED_DEMO_DATA`.
+
+Для разработки нужны ещё Node.js 20, pnpm 10 и Python 3.13. Если запущен весь стек из Docker, сначала остановите его.
 
 ```bash
+# поднять только базу
+docker compose up -d postgres
+```
+
+Бэкенд настраивается в первом терминале.
+
+```bash
+# перейти в каталог бэкенда
+cd apps/backend
+```
+
+```bash
+# создать виртуальное окружение
+python3 -m venv .venv
+```
+
+```bash
+# активировать окружение
+source .venv/bin/activate
+```
+
+```bash
+# установить зависимости бэкенда
+pip install -r requirements.txt
+```
+
+```bash
+# применить миграции
+alembic upgrade head
+```
+
+```bash
+# запустить API на порту 8000, ссылки-приглашения ведут на фронтенд разработки
+FRONTEND_URL=http://localhost:5173 uvicorn app.main:app --reload --port 8000
+```
+
+Фронтенд запускается во втором терминале из корня проекта.
+
+```bash
+# установить зависимости фронтенда
 pnpm install
 ```
 
-### Запуск приложения
-
 ```bash
-pnpm dev
-```
-
----
-
-## Команды
-
-### Root (monorepo)
-
-```bash
-# Запуск dev-задач (только frontend, т.к. backend на Python)
-pnpm dev
-
-# Запуск только frontend
+# запустить фронтенд на порту 5173
 pnpm dev:frontend
-
-# Сборка всех пакетов
-pnpm build
-
-# Сборка только frontend
-pnpm build:frontend
-
-# Линтинг всех пакетов
-pnpm lint
-
-# Автоисправление линтинга + форматирование
-pnpm lint:fix
-
-# Только ESLint (проверка / автоисправление)
-pnpm lint:eslint
-pnpm lint:eslint:fix
-
-# Только Stylelint (проверка / автоисправление)
-pnpm lint:style
-pnpm lint:style:fix
-
-# Проверка типов
-pnpm typecheck
-
-# Автоформатирование всего репозитория
-pnpm format
-
-# Проверка форматирования без изменений файлов
-pnpm format:check
 ```
 
-### Frontend (targeted)
-
-```bash
-# Запуск только frontend
-pnpm --filter @poker/frontend dev
-
-# Сборка только frontend
-pnpm --filter @poker/frontend build
-
-# Предпросмотр production-сборки frontend
-pnpm --filter @poker/frontend preview
-
-# Линтинг frontend
-pnpm --filter @poker/frontend lint
-
-# Только ESLint frontend
-pnpm --filter @poker/frontend lint:eslint
-pnpm --filter @poker/frontend lint:eslint:fix
-
-# Только Stylelint frontend
-pnpm --filter @poker/frontend lint:style
-pnpm --filter @poker/frontend lint:style:fix
-
-# Форматирование только frontend/src
-pnpm --filter @poker/frontend format
-pnpm --filter @poker/frontend format:check
-```
-
-### Backend (Python/FastAPI)
-
-```bash
-# Переход в папку backend
-cd apps/backend
-
-# Создание виртуального окружения
-python3 -m venv .venv
-source .venv/bin/activate  # Linux/macOS
-
-# Установка зависимостей
-pip install -r requirements.txt
-
-# Запуск в режиме разработки
-uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
-
-# Миграции БД
-alembic upgrade head
-
-# Запуск через Docker Compose
-docker compose up
-```
-
-### Docker
-
-```bash
-# Просмотр статуса контейнеров
-docker-compose ps
-
-# Просмотр логов
-docker-compose logs -f
-
-# Остановка всех сервисов
-docker-compose down
-
-# Полная очистка (удалить всё)
-docker-compose down -v
-```
+Запуск успешен, когда открывается <http://localhost> (в разработке <http://localhost:5173>).
